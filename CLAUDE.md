@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 This repository holds the GOV.UK app's Flex domains, one per directory under `domains/`, in a
-pnpm and Turborepo monorepo. `README.md` covers the layout and the commands.
+pnpm and Turborepo monorepo. `README.md` covers the layout, the commands and the pipeline.
 
 The platform, the domain SDK and the gateways live in `govuk-once/flex-platform`. Its docs, under
 `docs/src/content/docs/domains/` and `gateways/`, are the source of truth for what a domain may
