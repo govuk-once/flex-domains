@@ -28,6 +28,8 @@ the environment in the project's:
 //npm.pkg.github.com/:_authToken=<a personal access token (classic) with read:packages>
 ```
 
+CI writes the line with the workflow's `GITHUB_TOKEN`.
+
 ```bash
 pnpm install          # install dependencies
 pnpm lint             # eslint, in every package
@@ -100,3 +102,12 @@ package it depends on, changes. To run one package's, filter it:
    the function from its default export. The platform's
    [domain docs](https://github.com/govuk-once/flex-platform/tree/main/docs/src/content/docs/domains)
    cover the SDK.
+
+## The pipeline
+
+Every pull request runs `.github/workflows/ci-pr-quality-checks.yml`: a secret scan, lint, type
+check, tests and each domain's build, a SonarQube scan, and a dependency review. Its title is
+checked as `<KEY>-<number> <type>: <description>`, where the key is any Jira project's, such as
+`FLEX-123`, since it is squash merged onto `main`.
+
+A push to `main` runs the same checks.

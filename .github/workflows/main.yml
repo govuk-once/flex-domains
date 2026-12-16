@@ -1,0 +1,22 @@
+name: Continuous Deployment
+
+# Runs the shared quality checks on main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualityChecks:
+    name: Quality Checks
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/_quality-checks.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_URL: ${{ secrets.SONAR_URL }}
