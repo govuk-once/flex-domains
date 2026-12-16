@@ -1,0 +1,87 @@
+name: Domains
+
+# Builds every domain's bundle, keeps the bundles for the jobs that ask the platform about them or
+# release them, and names the domains. Every directory under domains/ with a package.json is one,
+# so a new domain needs nothing added to the pipeline.
+#
+# It is also the one place that says where this repository's domains are released from `main`.
+#
+# The job installs packages and builds, so it holds no permission to ask for a token or to write.
+# The jobs after it run none of that code.
+
+on:
+  workflow_call:
+    outputs:
+      domains:
+        description: "The domains' names, as a JSON array"
+        value: ${{ jobs.build.outputs.domains }}
+      environment:
+        description: "The platform's environment `main` releases to, and the GitHub environment a release runs in"
+        value: ${{ jobs.build.outputs.environment }}
+      api:
+        description: "The pipeline API of the stage that hosts the domains, and the token's audience"
+        value: ${{ jobs.build.outputs.api }}
+
+env:
+  # The platform's `platform-prod` stage hosts this repository's domains. `main` releases to its
+  # `development` environment, through the stage's pipeline API.
+  ENVIRONMENT: development
+  API: https://production.flex-shared.once.service.gov.uk/ci
+
+jobs:
+  build:
+    name: Build Bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # To install the platform's packages from GitHub Packages.
+      packages: read
+    outputs:
+      domains: ${{ steps.bundles.outputs.domains }}
+      environment: ${{ env.ENVIRONMENT }}
+      api: ${{ env.API }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Authenticate to GitHub Packages
+        run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # `flex build` writes each domain's bundle and, beside it, the version it is of, from the
+      # domain's package.json. The platform's actions read the version there.
+      - name: Build each domain's bundle
+        run: pnpm run build
+
+      # Copies each domain's bundle and the version beside it to release-plan/bundles, laid out as
+      # in the workspace, and names the domains. `release-plan` is the root package's script for
+      # packages/release-plan.
+      - name: Gather the bundles
+        id: bundles
+        run: pnpm release-plan gather
+
+      - name: Keep the bundles for the jobs after this one
+        if: steps.bundles.outputs.domains != '[]'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundles
+          path: release-plan/bundles
+          retention-days: 1
+          # A job that is run again replaces what its first run kept.
+          overwrite: true

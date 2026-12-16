@@ -1,0 +1,103 @@
+name: Release a domain
+
+# Releases one domain to one of the platform's environments, where the platform says a release
+# would move what is live: the `version` in the domain's package.json is later than the one live
+# there. A domain whose version is as it was releases nothing: its release job is skipped, and its
+# changes wait for a push that raises the version.
+#
+# The plan job asks the platform what releasing the domain's bundle would do, with the platform's
+# plan action. The release job hands the same bundle to the platform's release action. Both take
+# the bundle _domains.yml built, and neither checks out, installs or builds anything, so no
+# package's code runs in a job that can ask for a token. Neither holds AWS credentials: each
+# proves which repository it runs in, and the release job which GitHub environment, with the token
+# GitHub issues it.
+
+on:
+  workflow_call:
+    inputs:
+      domain:
+        description: "The domain, as the platform's config names it, and its directory under domains/"
+        type: string
+        required: true
+      environment:
+        description: "The platform's environment, and the GitHub environment the job runs in"
+        type: string
+        required: true
+      api:
+        description: "The pipeline API of the stage that hosts the domain, and the token's audience"
+        type: string
+        required: true
+
+jobs:
+  # Outside the GitHub environment, so a domain that is not released waits for no protection rule
+  # and is never recorded as a deployment. The platform answers a plan for any job of this
+  # repository, and a plan changes nothing.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # To ask GitHub for the token the pipeline API verifies.
+      id-token: write
+    outputs:
+      outcome: ${{ steps.plan.outputs.outcome }}
+    steps:
+      - name: Fetch the bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundles
+
+      # The platform's plan action, pinned to a commit. The step succeeds whatever the platform
+      # answers, and writes the answer to the job's summary. It fails for a domain the platform's
+      # config does not name this repository for.
+      - name: Ask the platform what a release would do
+        id: plan
+        uses: govuk-once/flex-platform/domains/release-action/plan@c72d2cabc9d296c897946d5eef9bfd89000fe0a9
+        with:
+          domain: ${{ inputs.domain }}
+          environment: ${{ inputs.environment }}
+          api: ${{ inputs.api }}
+          bundle: domains/${{ inputs.domain }}/dist/bundle.zip
+
+      # A version behind the one that is live is never released, so it is a mistake on main, not
+      # a change waiting for a later version.
+      - name: Fail on a version earlier than the one that is live
+        if: steps.plan.outputs.outcome == 'superseded'
+        run: |
+          echo "::error::The platform refuses this version: a later one is live. Raise the domain's version past it."
+          exit 1
+
+  # Releases the bundle the plan was for.
+  release:
+    name: Release to ${{ inputs.environment }}
+    needs: plan
+    if: needs.plan.outputs.outcome == 'release'
+    runs-on: ubuntu-latest
+    # The action stops waiting after 17 minutes and says how the release was, so this is never
+    # what ends it.
+    timeout-minutes: 20
+    # The platform takes an upload or a release only from a job in the GitHub environment named
+    # for its own. GitHub puts the name in the job's token once the environment's protection
+    # rules pass.
+    environment: ${{ inputs.environment }}
+    # One release of a domain to an environment at a time, the others waiting their turn.
+    concurrency:
+      group: release-${{ inputs.environment }}-${{ inputs.domain }}
+      cancel-in-progress: false
+    permissions:
+      # To ask GitHub for the token the pipeline API verifies.
+      id-token: write
+    steps:
+      - name: Fetch the bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundles
+
+      # The platform's release action, pinned to the same commit as the plan action. It uploads
+      # the bundle as the version in the `version` file beside it.
+      - name: Upload the bundle, release it and wait for it to be live
+        uses: govuk-once/flex-platform/domains/release-action@c72d2cabc9d296c897946d5eef9bfd89000fe0a9
+        with:
+          domain: ${{ inputs.domain }}
+          api: ${{ inputs.api }}
+          bundle: domains/${{ inputs.domain }}/dist/bundle.zip

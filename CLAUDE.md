@@ -11,4 +11,6 @@ declare, what a handler is given and returns, and what each gateway operation ta
   direct network calls.
 - Code against the SDK and gateway client versions a domain installs, not the platform's `main`,
   which can be ahead of what is published.
+- A domain is released from `main` when its `package.json` version is later than the one that is
+  live, and only then. A change merged without raising it stays unreleased until a later one does.
 - Use pnpm, never npm or npx.
