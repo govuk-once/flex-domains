@@ -1,0 +1,174 @@
+name: Release Plan
+
+# Says, in a comment on the pull request, what merging it releases: for each domain, what the
+# platform answers that releasing its bundle as its version would do. A domain is released when
+# its version is later than the one that is live, so a bundle that changes under the same version
+# is shown as not released.
+#
+# The answers are the platform's, from its plan action, which changes nothing and needs no GitHub
+# environment. They are for the environment `main` releases to. Every domain is in the one comment,
+# which each run updates: the ones the merge changes in a table, the rest folded away.
+
+on:
+  pull_request:
+    # Retargeting a stacked pull request to main is reported as an edit, so it is planned again.
+    types: [opened, synchronize, reopened, edited]
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Builds each domain's bundle, and says where `main` releases them, as it does on `main`.
+  domains:
+    name: Domains
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/_domains.yml
+
+  plan:
+    name: Plan ${{ matrix.domain }}
+    needs: domains
+    if: needs.domains.outputs.domains != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: ${{ fromJSON(needs.domains.outputs.domains) }}
+    permissions:
+      # To ask GitHub for the token the pipeline API verifies.
+      id-token: write
+    steps:
+      - name: Fetch the bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundles
+
+      # The platform's plan action, pinned to a commit. It answers for a domain only once the
+      # platform's config names this repository for it, so the plan of a new domain can fail. The
+      # report shows a domain with no plan as one, and the pull request is not held up by it.
+      - name: Ask the platform what a release would do
+        id: plan
+        continue-on-error: true
+        uses: govuk-once/flex-platform/domains/release-action/plan@c72d2cabc9d296c897946d5eef9bfd89000fe0a9
+        with:
+          domain: ${{ matrix.domain }}
+          environment: ${{ needs.domains.outputs.environment }}
+          api: ${{ needs.domains.outputs.api }}
+          bundle: domains/${{ matrix.domain }}/dist/bundle.zip
+
+      # The action's outputs as they are. A plan that failed leaves none.
+      - name: Record the answer
+        env:
+          DOMAIN: ${{ matrix.domain }}
+          ANSWER: ${{ toJSON(steps.plan.outputs) }}
+        run: mkdir plan && printf '%s\n' "$ANSWER" > "plan/$DOMAIN.json"
+
+      - name: Keep the answer for the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-plan-${{ matrix.domain }}
+          path: plan
+          retention-days: 1
+          overwrite: true
+
+  report:
+    name: Release Plan
+    needs: [domains, plan]
+    # A job skipped because one before it failed would pass as a required check.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      comment: ${{ steps.plan.outputs.comment }}
+      changes: ${{ steps.plan.outputs.changes }}
+    steps:
+      - name: Fail if the bundles could not be built or planned
+        if: needs.domains.result != 'success' || needs.plan.result == 'failure'
+        run: |
+          echo "::error ::The release plan could not be made. See the Domains and Plan jobs."
+          exit 1
+
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The report's code runs as it is, on Node alone, and nothing is installed. So the step below
+      # runs its file and not `pnpm release-plan`, which would install everything first.
+      - name: Setup node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Fetch each domain's answer
+        if: needs.domains.outputs.domains != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-plan-*
+          merge-multiple: true
+          path: release-plan/answers
+
+      # The plan goes to this job's summary, and to the comment job as an output. The step fails,
+      # after both, on a version the platform would refuse.
+      - name: Write the plan
+        id: plan
+        env:
+          ENVIRONMENT: ${{ needs.domains.outputs.environment }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: >
+          node packages/release-plan/src/cli.ts report
+          --environment "$ENVIRONMENT"
+          --commit "$COMMIT"
+
+  # A job of its own, so the token that may write to the pull request is never in a job that runs
+  # the pull request's code. It checks nothing out and installs nothing.
+  comment:
+    name: Comment the plan
+    needs: report
+    # After a plan, even one the report failed for, which is when the comment matters most. Not
+    # after a run a later push cancelled, which would put its older plan over the newer one.
+    # Dependabot's token can't write a comment, so its plan is in the report's summary alone.
+    if: >-
+      !cancelled() && needs.report.outputs.comment != '' &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # To create or update the plan's comment.
+      pull-requests: write
+    steps:
+      # One comment, found by the marker on its first line and updated on each run, so the pull
+      # request shows the plan for its latest commit only. A pull request whose merge releases
+      # nothing and holds nothing back gets no comment, but one it already has is brought up to
+      # date. Every value reaches the script through the environment, never written into it.
+      - name: Create or update the plan's comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMENT: ${{ needs.report.outputs.comment }}
+          CHANGES: ${{ needs.report.outputs.changes }}
+        run: |
+          set -euo pipefail
+          marker='<!-- flex-release-plan -->'
+
+          comment="$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty" \
+            | head -n 1)"
+
+          if [ -n "$comment" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$comment" -f body="$COMMENT" > /dev/null
+          elif [ "$CHANGES" = "true" ]; then
+            gh api --method POST "repos/$REPO/issues/$PR/comments" -f body="$COMMENT" > /dev/null
+          else
+            echo "Merging this releases nothing and holds nothing back, so there is no comment"
+          fi
