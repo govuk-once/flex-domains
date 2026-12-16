@@ -1,0 +1,26 @@
+{
+  "name": "@repo/vitest-config",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vitest/coverage-v8": "5.1.2"
+  },
+  "peerDependencies": {
+    "vitest": "^5.0.0"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/tsconfig": "workspace:*",
+    "@types/node": "24.19.2",
+    "eslint": "10.16.0",
+    "vitest": "5.1.2"
+  }
+}
