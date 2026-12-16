@@ -10,7 +10,7 @@ clients, and is released to the platform by its own pipeline job.
 | `packages/eslint-config/` | The lint rules: `base`, as the platform's, and `domain`, which adds a ban on direct network calls |
 | `packages/tsconfig/` | The TypeScript config every package extends |
 | `packages/vitest-config/` | The Vitest config every package's tests use, with coverage for SonarQube |
-| `packages/release-plan/` | Gathers each domain's bundle for the pipeline's jobs that ask the platform about it and release it, as `pnpm release-plan` |
+| `packages/release-plan/` | The pull request's release plan, as `pnpm release-plan`: gathers each domain's bundle, and writes the comment of what the merge releases |
 
 There are no domains here yet.
 
@@ -150,3 +150,25 @@ platform decides, and the pipeline asks it before it releases anything:
 
 Every run of the pipeline asks again, so a release that failed is tried by the next push, and
 running the pipeline by hand, from the Actions tab, releases only what the platform would.
+
+`.github/workflows/ci-pr-release-plan.yml` asks the same of every pull request, and leaves one
+comment on a pull request whose merge releases a domain or holds one back, which each push
+updates:
+
+> On merge, in `development`: ✅ 1 released · ⏸️ 1 not released · ➖ 1 unchanged
+>
+> | Domain | Version | Live | On merge |
+> |---|---|---|---|
+> | `dwp` | 1.4.0 | 1.4.0 | ⏸️ Not released: this version is already released with other code |
+> | `udp` | 1.3.0 | 1.2.3 | ✅ Released |
+
+The table has the domains the merge changes, and is folded away when there are more than ten.
+Under it, folded away, are the domains with nothing to release, and the SHA-256 of each bundle
+the platform was asked about. The check's summary has the same on every pull request. The answers
+are the platform's when the check ran, for the bundle the merge would build, so anything that
+changes a bundle's bytes counts, an SDK upgrade included. The check fails on a version earlier
+than the one that is live.
+
+The platform answers for a domain only once its config names this repository for it. Until then
+a new domain shows as having no plan, which fails nothing on the pull request, and its plan job
+fails on `main`.
