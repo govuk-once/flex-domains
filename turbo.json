@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "agentGuidance": false,
+  "tasks": {
+    // Workspace packages export their TypeScript sources, so a package's checks read its
+    // dependencies' files, which Turborepo leaves out of a task's hash unless the task depends
+    // on them. This task does nothing and has no script; depending on it puts every workspace
+    // dependency's files in the hash, so a dependency's change invalidates a dependent's cached
+    // result, without making the checks wait on each other.
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"]
+    },
+    "lint": {
+      "dependsOn": ["transit"]
+    },
+    "test": {
+      "dependsOn": ["transit"],
+      "outputs": ["coverage/**"]
+    },
+    // `flex build` bundles a domain's function into dist/bundle.zip, which its release uploads.
+    "build": {
+      "dependsOn": ["transit"],
+      "outputs": ["dist/**"]
+    }
+  }
+}
