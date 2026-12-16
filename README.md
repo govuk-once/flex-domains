@@ -12,7 +12,9 @@ clients, and is released to the platform by its own pipeline job.
 | `packages/vitest-config/` | The Vitest config every package's tests use, with coverage for SonarQube |
 | `packages/release-plan/` | The pull request's release plan, as `pnpm release-plan`: gathers each domain's bundle, and writes the comment of what the merge releases |
 
-There are no domains here yet.
+| Domain | What it serves |
+|---|---|
+| `udp` | The app user's record in the User Data Platform: `GET /v1/users/me` and `PATCH /v1/users/me/notifications` |
 
 ## Working here
 
@@ -71,7 +73,7 @@ package it depends on, changes. To run one package's, filter it:
        "@repo/eslint-config": "workspace:*",
        "@repo/tsconfig": "workspace:*",
        "@repo/vitest-config": "workspace:*",
-       "@types/node": "24.19.2",
+       "@types/node": "26.6.11",
        "eslint": "10.16.0",
        "typescript": "6.0.3",
        "vitest": "5.1.2"

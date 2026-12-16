@@ -1,0 +1,28 @@
+{
+  "name": "@repo/domain-udp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "flex build src/domain.ts",
+    "lint": "eslint src/ test/",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@govuk-once/flex-domain-sdk": "0.2.2",
+    "@govuk-once/flex-gateway-client": "0.2.1",
+    "@govuk-once/flex-gateway-udp-client": "0.2.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/tsconfig": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
