@@ -10,6 +10,7 @@ clients, and is released to the platform by its own pipeline job.
 | `packages/eslint-config/` | The lint rules: `base`, as the platform's, and `domain`, which adds a ban on direct network calls |
 | `packages/tsconfig/` | The TypeScript config every package extends |
 | `packages/vitest-config/` | The Vitest config every package's tests use, with coverage for SonarQube |
+| `packages/release-plan/` | Gathers each domain's bundle for the pipeline's jobs that ask the platform about it and release it, as `pnpm release-plan` |
 
 There are no domains here yet.
 
@@ -102,6 +103,10 @@ package it depends on, changes. To run one package's, filter it:
    the function from its default export. The platform's
    [domain docs](https://github.com/govuk-once/flex-platform/tree/main/docs/src/content/docs/domains)
    cover the SDK.
+4. Ask the platform team to name this repository as the one that may release it, in the
+   platform's `infra/app/src/config/domains.ts`.
+
+The pipeline finds the domain by its directory, so nothing is added to a workflow.
 
 ## The pipeline
 
@@ -110,4 +115,38 @@ check, tests and each domain's build, a SonarQube scan, and a dependency review.
 checked as `<KEY>-<number> <type>: <description>`, where the key is any Jira project's, such as
 `FLEX-123`, since it is squash merged onto `main`.
 
-A push to `main` runs the same checks.
+A push to `main` runs the same checks, then releases each domain whose version is later than the
+one that is live. `.github/workflows/_domains.yml` builds every domain's bundle, and is the one
+place that says where they are released: the `development` environment of the platform's
+`platform-prod` stage. Each domain then has a run of `.github/workflows/_release-domain.yml`,
+which asks the platform what releasing the bundle would do, with the platform's plan action. Where
+the answer is that it would be released, the platform's release action uploads the bundle,
+releases it and waits for it to be live. Both actions are pinned to a commit. One run releases at
+a time, so two pushes release in the order they were made. No job holds AWS credentials, and none
+that can ask for a token installs or builds anything. The platform takes the release only when all
+three hold:
+
+- **The repository.** The platform's config names this repository, by GitHub's IDs for it and its
+  owner, as the one that may release the domain.
+- **The GitHub environment.** The job runs in the GitHub environment `development`, named for the
+  platform's. Who may run a job there is set in this repository's settings, under Environments.
+- **The address.** The job's token is made out to the pipeline API's address and is good nowhere
+  else.
+
+### Versions and releases
+
+A domain's bundle is uploaded as the `version` in its own `package.json`: `MAJOR.MINOR.PATCH` and
+nothing more. Raising that version is what releases the domain, each domain on its own. The
+platform decides, and the pipeline asks it before it releases anything:
+
+- **A domain whose version is later than the one that is live is released.** The release carries
+  everything merged since the domain's last one.
+- **A domain whose version is as it was is not released.** The platform holds each version as one
+  bundle for good, so a changed bundle under the same version is held back: its release job is
+  skipped, the plan job's summary says why, and what is live stays live. So a change can be merged
+  without a release, and released later by a pull request that raises the version.
+- **Versions only go up.** The platform refuses a version earlier than the one that is live, and
+  the domain's plan job fails.
+
+Every run of the pipeline asks again, so a release that failed is tried by the next push, and
+running the pipeline by hand, from the Actions tab, releases only what the platform would.

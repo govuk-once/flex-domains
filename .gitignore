@@ -6,3 +6,6 @@ dist/
 coverage/
 .env
 .turbo/
+
+# What packages/release-plan leaves in a checkout it is run from.
+/release-plan/

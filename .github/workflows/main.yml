@@ -1,11 +1,21 @@
 name: Continuous Deployment
 
-# Runs the shared quality checks on main.
+# Runs the shared quality checks on main, then releases each domain whose version is later than
+# the one that is live. _domains.yml builds every domain's bundle and says where they are
+# released. Each domain then has a run of _release-domain.yml, which asks the platform what a
+# release would do and skips the release when it would move nothing.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
+# One run at a time, so two pushes release in the order they were made. A push that arrives while
+# one run is under way and another is waiting takes the place of the one waiting, and releases
+# what that one would have.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -20,3 +30,30 @@ jobs:
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SONAR_URL: ${{ secrets.SONAR_URL }}
+
+  # Only what is on main is released.
+  domains:
+    name: Domains
+    needs: qualityChecks
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/_domains.yml
+
+  release:
+    name: Release ${{ matrix.domain }}
+    needs: domains
+    if: needs.domains.outputs.domains != '[]'
+    strategy:
+      # Each domain is released on its own, whatever becomes of the others.
+      fail-fast: false
+      matrix:
+        domain: ${{ fromJSON(needs.domains.outputs.domains) }}
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/_release-domain.yml
+    with:
+      domain: ${{ matrix.domain }}
+      environment: ${{ needs.domains.outputs.environment }}
+      api: ${{ needs.domains.outputs.api }}
