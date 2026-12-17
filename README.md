@@ -15,6 +15,7 @@ clients, and is released to the platform by its own pipeline job.
 | Domain | What it serves |
 |---|---|
 | `udp` | The app user's record in the User Data Platform: `GET /v1/users/me` and `PATCH /v1/users/me/notifications` |
+| `uns` | The app user's notification centre, from the Unified Notification Service: `GET /v1/notifications`, and `GET`, `DELETE` and `PATCH .../status` of `/v1/notifications/{notificationId}` |
 
 ## Working here
 

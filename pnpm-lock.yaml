@@ -225,6 +225,43 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  domains/uns:
+    dependencies:
+      '@govuk-once/flex-domain-sdk':
+        specifier: 0.3.0
+        version: 0.3.0(@govuk-once/flex-gateway-client@0.2.1(@aws-sdk/client-lambda@3.1187.0))(zod@4.6.7)
+      '@govuk-once/flex-gateway-client':
+        specifier: 0.2.1
+        version: 0.2.1(@aws-sdk/client-lambda@3.1187.0)
+      '@govuk-once/flex-gateway-uns-client':
+        specifier: 0.1.1
+        version: 0.1.1(@govuk-once/flex-gateway-client@0.2.1(@aws-sdk/client-lambda@3.1187.0))
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../../packages/eslint-config
+      '@repo/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../../packages/vitest-config
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      eslint:
+        specifier: 10.16.0
+        version: 10.16.0(jiti@2.7.0)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/eslint-config:
     dependencies:
       '@eslint/js':
@@ -619,6 +656,11 @@ packages:
 
   '@govuk-once/flex-gateway-udp-client@0.2.3':
     resolution: {integrity: sha512-cOy4ranCK07qdjb3q+fw9lQPb/YBVCOsAmrxmkuWNKiDb1whb669b5kB3b7R3w3teW+Z8AOA8pfOETGXoNyD5g==, tarball: https://npm.pkg.github.com/download/@govuk-once/flex-gateway-udp-client/0.2.3/4fccd2f5d660a625a3948f5990c35eefbd697e17}
+    peerDependencies:
+      '@govuk-once/flex-gateway-client': '>=0.2.1 <1.0.0'
+
+  '@govuk-once/flex-gateway-uns-client@0.1.1':
+    resolution: {integrity: sha512-og5Oyt+mQRS8BUiymhD3BBpxj4uAJpjmocvyE7r7azCMwJnU2XlStQvUVSQsYgHmBVUOige0VnPQMmKdVLOKJw==, tarball: https://npm.pkg.github.com/download/@govuk-once/flex-gateway-uns-client/0.1.1/834de4e95bad652a6a874d2319314c0726147fb3}
     peerDependencies:
       '@govuk-once/flex-gateway-client': '>=0.2.1 <1.0.0'
 
@@ -2042,6 +2084,10 @@ snapshots:
       '@aws-sdk/client-lambda': 3.1187.0
 
   '@govuk-once/flex-gateway-udp-client@0.2.3(@govuk-once/flex-gateway-client@0.2.1(@aws-sdk/client-lambda@3.1187.0))':
+    dependencies:
+      '@govuk-once/flex-gateway-client': 0.2.1(@aws-sdk/client-lambda@3.1187.0)
+
+  '@govuk-once/flex-gateway-uns-client@0.1.1(@govuk-once/flex-gateway-client@0.2.1(@aws-sdk/client-lambda@3.1187.0))':
     dependencies:
       '@govuk-once/flex-gateway-client': 0.2.1(@aws-sdk/client-lambda@3.1187.0)
 
