@@ -50,8 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         domain: ${{ fromJSON(needs.domains.outputs.domains) }}
-    # The test job checks out and installs packages, so it reads the repository and GitHub
-    # Packages. The plan and release jobs ask for neither.
+    # contents and packages are for the test job's checkout and install.
     permissions:
       contents: read
       packages: read
