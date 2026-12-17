@@ -3,7 +3,7 @@ name: Continuous Deployment
 # Runs the shared quality checks on main, then releases each domain whose version is later than
 # the one that is live. _domains.yml builds every domain's bundle and says where they are
 # released. Each domain then has a run of _release-domain.yml, which asks the platform what a
-# release would do and skips the release when it would move nothing.
+# release would do, skips the release when it would move nothing, and tests what it released.
 
 on:
   push:
@@ -50,7 +50,10 @@ jobs:
       fail-fast: false
       matrix:
         domain: ${{ fromJSON(needs.domains.outputs.domains) }}
+    # contents and packages are for the test job's checkout and install.
     permissions:
+      contents: read
+      packages: read
       id-token: write
     uses: ./.github/workflows/_release-domain.yml
     with:

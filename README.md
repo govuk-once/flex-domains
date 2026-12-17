@@ -123,10 +123,11 @@ place that says where they are released: the `development` environment of the pl
 `platform-prod` stage. Each domain then has a run of `.github/workflows/_release-domain.yml`,
 which asks the platform what releasing the bundle would do, with the platform's plan action. Where
 the answer is that it would be released, the platform's release action uploads the bundle,
-releases it and waits for it to be live. Both actions are pinned to a commit. One run releases at
-a time, so two pushes release in the order they were made. No job holds AWS credentials, and none
-that can ask for a token installs or builds anything. The platform takes the release only when all
-three hold:
+releases it and waits for it to be live, and the platform's test action then runs the domain's
+`*.api.test.ts` files against it. All three actions are pinned to a commit. One run releases at a
+time, so two pushes release in the order they were made. No job holds AWS credentials, and only
+the test job installs anything while it can ask for a token. The platform takes the release only
+when all three hold:
 
 - **The repository.** The platform's config names this repository, by GitHub's IDs for it and its
   owner, as the one that may release the domain.

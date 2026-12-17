@@ -8,9 +8,10 @@ name: Release a domain
 # The plan job asks the platform what releasing the domain's bundle would do, with the platform's
 # plan action. The release job hands the same bundle to the platform's release action. Both take
 # the bundle _domains.yml built, and neither checks out, installs or builds anything, so no
-# package's code runs in a job that can ask for a token. Neither holds AWS credentials: each
-# proves which repository it runs in, and the release job which GitHub environment, with the token
-# GitHub issues it.
+# package's code runs in either. Neither holds AWS credentials: each proves which repository it
+# runs in, and the release job which GitHub environment, with the token GitHub issues it.
+#
+# The test job then runs the domain's .api.test.ts files against what was released.
 
 on:
   workflow_call:
@@ -101,3 +102,47 @@ jobs:
           domain: ${{ inputs.domain }}
           api: ${{ inputs.api }}
           bundle: domains/${{ inputs.domain }}/dist/bundle.zip
+
+  # Only a release is tested: otherwise an earlier version is live, which these tests may not
+  # describe. The one job that runs installed code while it can ask for a token, since the
+  # platform gives test users only to a job in the environment.
+  test:
+    name: Test in ${{ inputs.environment }}
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Authenticate to GitHub Packages
+        run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Pinned to the same commit as the plan and release actions.
+      - name: Test the released domain
+        uses: govuk-once/flex-platform/domains/test-action@c72d2cabc9d296c897946d5eef9bfd89000fe0a9
+        with:
+          command: pnpm exec vitest run .api.test
+          api: ${{ inputs.api }}
+          working-directory: domains/${{ inputs.domain }}
