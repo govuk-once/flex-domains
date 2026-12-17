@@ -11,7 +11,8 @@ name: Release a domain
 # package's code runs in either. Neither holds AWS credentials: each proves which repository it
 # runs in, and the release job which GitHub environment, with the token GitHub issues it.
 #
-# The test job then runs the domain's .api.test.ts files against what was released.
+# The test job then runs the domain's .api.test.ts files against it, once this commit's bundle
+# is live.
 
 on:
   workflow_call:
@@ -68,9 +69,10 @@ jobs:
           echo "::error::The platform refuses this version: a later one is live. Raise the domain's version past it."
           exit 1
 
-  # Releases the bundle the plan was for.
+  # Releases the bundle the plan was for. A skipped job's name isn't evaluated, so the names are
+  # plain text.
   release:
-    name: Release to ${{ inputs.environment }}
+    name: Release
     needs: plan
     if: needs.plan.outputs.outcome == 'release'
     runs-on: ubuntu-latest
@@ -103,12 +105,16 @@ jobs:
           api: ${{ inputs.api }}
           bundle: domains/${{ inputs.domain }}/dist/bundle.zip
 
-  # Only a release is tested: otherwise an earlier version is live, which these tests may not
-  # describe. The one job that runs installed code while it can ask for a token, since the
-  # platform gives test users only to a job in the environment.
+  # Tests what is live once this commit's bundle is: just released, or already live. A held
+  # bundle isn't tested, since what is live is other code. The one job that runs installed code
+  # while it can ask for a token, since the platform gives test users only to a job in the
+  # environment.
   test:
-    name: Test in ${{ inputs.environment }}
-    needs: release
+    name: Test
+    needs: [plan, release]
+    if: >-
+      !cancelled() && (needs.release.result == 'success' ||
+      (needs.release.result == 'skipped' && needs.plan.outputs.outcome == 'live'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ inputs.environment }}
@@ -140,7 +146,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Pinned to the same commit as the plan and release actions.
-      - name: Test the released domain
+      - name: Test the live domain
         uses: govuk-once/flex-platform/domains/test-action@c72d2cabc9d296c897946d5eef9bfd89000fe0a9
         with:
           command: pnpm exec vitest run .api.test
