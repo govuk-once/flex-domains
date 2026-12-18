@@ -1,8 +1,10 @@
+import { createTestClient } from "@govuk-once/flex-domain-sdk/testing";
 import { describe, expect, it } from "vitest";
 
-import { testClient } from "./client.ts";
+import domain from "../src/domain.ts";
 
-const client = await testClient();
+// In process, and against the deployed domain, with UNS's gateway answered by its mock.
+const client = await createTestClient(domain, { gateways: "mocked" });
 
 // UNS's fixtures hold two notifications for every caller, and none with the ID `mock-not-found`.
 const PATH = "/v1/notifications/mock-notification-0001";
@@ -11,6 +13,7 @@ const MISSING = "/v1/notifications/mock-not-found";
 const failures = [
   ["is rate limited", "RATE_LIMITED", 429],
   ["times out", "UPSTREAM_TIMEOUT", 504],
+  ["is unavailable", "UPSTREAM_UNAVAILABLE", 503],
   ["refuses the call", "UPSTREAM_REJECTED", 502],
   ["fails", "UPSTREAM_ERROR", 502],
 ] as const;

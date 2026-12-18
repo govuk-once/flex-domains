@@ -38,7 +38,7 @@ CI writes the line with the workflow's `GITHUB_TOKEN`.
 pnpm install          # install dependencies
 pnpm lint             # eslint, in every package
 pnpm typecheck        # tsc --noEmit, in every package
-pnpm test             # vitest run, in every package
+pnpm test             # vitest run, in every package: unit and api tests, in process
 pnpm build            # flex build: each domain's dist/bundle.zip
 ```
 
@@ -66,15 +66,15 @@ package it depends on, changes. To run one package's, filter it:
        "test": "vitest run"
      },
      "dependencies": {
-       "@govuk-once/flex-domain-sdk": "0.2.2",
-       "@govuk-once/flex-gateway-client": "0.2.1",
+       "@govuk-once/flex-domain-sdk": "0.4.0",
+       "@govuk-once/flex-gateway-client": "0.3.0",
        "zod": "4.6.7"
      },
      "devDependencies": {
        "@repo/eslint-config": "workspace:*",
        "@repo/tsconfig": "workspace:*",
        "@repo/vitest-config": "workspace:*",
-       "@types/node": "26.6.11",
+       "@types/node": "26.6.12",
        "eslint": "10.16.0",
        "typescript": "6.0.3",
        "vitest": "5.1.2"
@@ -88,10 +88,11 @@ package it depends on, changes. To run one package's, filter it:
    // eslint.config.ts
    export { domain as default } from "@repo/eslint-config";
 
-   // vitest.config.ts
-   import { createVitestConfig } from "@repo/vitest-config";
+   // vitest.config.ts: leaves the e2e tests out, but for in the pipeline's test job
+   import { testTarget } from "@govuk-once/flex-domain-sdk/testing/target";
+   import { createDomainVitestConfig } from "@repo/vitest-config";
 
-   export default createVitestConfig();
+   export default createDomainVitestConfig(testTarget());
    ```
 
    ```json
@@ -103,10 +104,22 @@ package it depends on, changes. To run one package's, filter it:
    ```
 
 3. Declare its routes in `src/domain.ts` with `defineDomain`, named `<name>`. `flex build` builds
-   the function from its default export. The platform's
+   the function from its default export. A route that answers with one gateway operation's result
+   names it in `call` and needs no handler. The platform's
    [domain docs](https://github.com/govuk-once/flex-platform/tree/main/docs/src/content/docs/domains)
    cover the SDK.
-4. Ask the platform team to name this repository as the one that may release it, in the
+4. Test it under `test/`, each file named for its kind, which `createTestClient` holds it to:
+
+   | File | Runs | Its test clients |
+   |---|---|---|
+   | `*.api.test.ts` | In process, and against the released domain | `gateways: "mocked"`: each gateway answers from its fixtures |
+   | `*.e2e.test.ts` | Against the released domain only | At least one gateway `"deployed"`, so the upstream answers |
+   | Any other `*.test.ts` | In process only | None: a unit test, which may mock anything |
+
+   Lint refuses `vi.mock` and the like in api and e2e tests, which the released domain never sees.
+   The platform's [testing docs](https://github.com/govuk-once/flex-platform/blob/main/docs/src/content/docs/domains/testing.md)
+   cover the harness.
+5. Ask the platform team to name this repository as the one that may release it, in the
    platform's `infra/app/src/config/domains.ts`.
 
 The pipeline finds the domain by its directory, so nothing is added to a workflow.
@@ -125,7 +138,9 @@ place that says where they are released: the `development` environment of the pl
 which asks the platform what releasing the bundle would do, with the platform's plan action. Where
 the answer is that it would be released, the platform's release action uploads the bundle,
 releases it and waits for it to be live. The platform's test action then runs the domain's
-`*.api.test.ts` files against it, and also runs them when the bundle was already live. All three actions are pinned to a commit. One run releases at a
+`*.api.test.ts` files against it, then its `*.e2e.test.ts` files, each caller a new test user, and
+also runs them when the bundle was already live. A held bundle isn't tested, since what is live is
+other code. All three actions are pinned to a commit. One run releases at a
 time, so two pushes release in the order they were made. No job holds AWS credentials, and only
 the test job installs anything while it can ask for a token. The platform takes the release only
 when all three hold:

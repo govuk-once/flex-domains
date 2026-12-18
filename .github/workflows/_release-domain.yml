@@ -11,8 +11,9 @@ name: Release a domain
 # package's code runs in either. Neither holds AWS credentials: each proves which repository it
 # runs in, and the release job which GitHub environment, with the token GitHub issues it.
 #
-# The test job then runs the domain's .api.test.ts files against it, once this commit's bundle
-# is live.
+# The test job then runs the domain's tests against it, once this commit's bundle is live: its
+# .api.test.ts files, with every gateway mocked, then its .e2e.test.ts files, which call the
+# environment's deployed gateways and so the upstreams behind them.
 
 on:
   workflow_call:
@@ -141,14 +142,27 @@ jobs:
         run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
 
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Pinned to the same commit as the plan and release actions.
-      - name: Test the live domain
+      # Pinned to the same commit as the plan and release actions. Each step's test clients ask the
+      # pipeline API for new test users. The api tests mock every gateway, so they answer from the
+      # gateways' fixtures as they do in process.
+      - name: Run the api tests against the live domain
         uses: govuk-once/flex-platform/domains/test-action@c72d2cabc9d296c897946d5eef9bfd89000fe0a9
         with:
           command: pnpm exec vitest run .api.test
+          api: ${{ inputs.api }}
+          working-directory: domains/${{ inputs.domain }}
+
+      # The e2e tests call at least one deployed gateway, so they check the domain against the
+      # upstream itself. They run even when an api test fails, so one run shows both.
+      - name: Run the e2e tests against the live domain
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        uses: govuk-once/flex-platform/domains/test-action@c72d2cabc9d296c897946d5eef9bfd89000fe0a9
+        with:
+          command: pnpm exec vitest run .e2e.test
           api: ${{ inputs.api }}
           working-directory: domains/${{ inputs.domain }}
