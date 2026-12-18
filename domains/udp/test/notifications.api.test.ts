@@ -1,8 +1,10 @@
+import { createTestClient } from "@govuk-once/flex-domain-sdk/testing";
 import { describe, expect, it } from "vitest";
 
-import { testClient } from "./client.ts";
+import domain from "../src/domain.ts";
 
-const client = await testClient();
+// In process, and against the deployed domain, with UDP's gateway answered by its mock.
+const client = await createTestClient(domain, { gateways: "mocked" });
 
 describe("PATCH /v1/users/me/notifications", () => {
   // UDP's fixture answers a write with the consent it was sent.
@@ -37,6 +39,7 @@ describe("PATCH /v1/users/me/notifications", () => {
   it.each([
     ["refuses the write", "UPSTREAM_REJECTED", 502],
     ["times out", "UPSTREAM_TIMEOUT", 504],
+    ["is unavailable", "UPSTREAM_UNAVAILABLE", 503],
     ["holds a consent the app doesn't know", "mock-unknown-consent", 502],
   ] as const)("answers when UDP %s", async (_, answer, status) => {
     const response = await client

@@ -1,3 +1,4 @@
-import { createVitestConfig } from "@repo/vitest-config";
+import { testTarget } from "@govuk-once/flex-domain-sdk/testing/target";
+import { createDomainVitestConfig } from "@repo/vitest-config";
 
-export default createVitestConfig();
+export default createDomainVitestConfig(testTarget());

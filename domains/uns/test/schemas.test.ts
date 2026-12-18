@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NotificationSchema, UnsNotificationSchema } from "../src/schemas.ts";
+import { NotificationSchema } from "../src/schemas.ts";
 
 const notification = {
   NotificationID: "n-1",
@@ -12,7 +12,7 @@ const notification = {
 };
 
 const read = (fields: object) =>
-  UnsNotificationSchema.safeParse({ ...notification, ...fields });
+  NotificationSchema.safeParse({ ...notification, ...fields });
 
 describe("a notification from UNS", () => {
   it.each([
@@ -28,10 +28,9 @@ describe("a notification from UNS", () => {
       "2026-12-01T09:00:00.123Z",
     ],
   ])("has its date %s written as the app reads one", (_, from, to) => {
-    const result = read({ DispatchedDateTime: from });
-
-    expect(result.data?.DispatchedDateTime).toBe(to);
-    expect(NotificationSchema.safeParse(result.data).success).toBe(true);
+    expect(read({ DispatchedDateTime: from }).data?.DispatchedDateTime).toBe(
+      to,
+    );
   });
 
   it("keeps a status the app doesn't know, which it reads as unread", () => {

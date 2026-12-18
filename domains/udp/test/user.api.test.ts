@@ -1,8 +1,13 @@
+import { createTestClient } from "@govuk-once/flex-domain-sdk/testing";
 import { describe, expect, it } from "vitest";
 
-import { testClient } from "./client.ts";
+import domain from "../src/domain.ts";
 
-const client = await testClient(["second"]);
+// In process, and against the deployed domain, with UDP's gateway answered by its mock.
+const client = await createTestClient(domain, {
+  gateways: "mocked",
+  callers: ["second"],
+});
 
 // A caller UDP holds no preferences for, on their first visit.
 const firstVisit = client.answering({
@@ -63,6 +68,11 @@ describe("GET /v1/users/me", () => {
   it.each([
     ["refuses the read", { getNotificationPreferences: "UPSTREAM_ERROR" }, 502],
     ["times out", { getNotificationPreferences: "UPSTREAM_TIMEOUT" }, 504],
+    [
+      "is unavailable",
+      { getNotificationPreferences: "UPSTREAM_UNAVAILABLE" },
+      503,
+    ],
     [
       "holds preferences without a push ID",
       { getNotificationPreferences: "mock-no-push-id" },

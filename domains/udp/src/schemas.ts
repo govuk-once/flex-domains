@@ -15,6 +15,12 @@ export const UserSchema = z.object({
   notifications: NotificationsSchema,
 });
 
-export const NotificationsBodySchema = z.strictObject({
-  consentStatus: ConsentStatusSchema,
-});
+// UDP holds the preferences under `data`, in what it is sent and what it answers.
+export const NotificationsBodySchema = z
+  .strictObject({ consentStatus: ConsentStatusSchema })
+  .transform((data) => ({ data }));
+
+export const UdpNotificationsSchema = z
+  .object({ data: NotificationsSchema })
+  .transform(({ data }) => data)
+  .pipe(NotificationsSchema);
